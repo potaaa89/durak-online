@@ -1,6 +1,9 @@
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
+function trackAnalyticsEvent(name, params={}) {
+  if (typeof window.gtag === "function") window.gtag("event", name, params);
+}
 const SUITS = ["♠","♥","♦","♣"], RANKS = ["6","7","8","9","10","J","Q","K","A"];
 const RV = Object.fromEntries(RANKS.map((r,i)=>[r,i]));
 let peer=null, conn=null, mediaCall=null, localStream=null, remoteStream=null;
@@ -395,7 +398,7 @@ function holidayConfetti(){
     setTimeout(()=>bit.remove(),2600);
   }
 }
-function showResult(title,body,type="draw"){$("modalTitle").textContent=title;$("modalText").textContent=body;const card=$("modal").querySelector(".modal-card");card.classList.remove("result-win","result-loss","result-draw");card.classList.add("result-"+type);$("modalIcon").textContent=type==="win"?"🏆":type==="loss"?"♠":"🤝";$("modalStatus").textContent=type==="win"?"Вы выиграли партию":type==="loss"?"Победитель — соперник":"Партия завершилась вничью";$("modal").classList.remove("hidden");holidayConfetti()}
+function showResult(title,body,type="draw"){trackAnalyticsEvent("game_finished",{result:type});$("modalTitle").textContent=title;$("modalText").textContent=body;const card=$("modal").querySelector(".modal-card");card.classList.remove("result-win","result-loss","result-draw");card.classList.add("result-"+type);$("modalIcon").textContent=type==="win"?"🏆":type==="loss"?"♠":"🤝";$("modalStatus").textContent=type==="win"?"Вы выиграли партию":type==="loss"?"Победитель — соперник":"Партия завершилась вничью";$("modal").classList.remove("hidden");holidayConfetti()}
 function hideResult(){$("modal").classList.add("hidden")}
 async function requestMedia(){
   if(!navigator.mediaDevices?.getUserMedia){toast("Камера недоступна. Открой сайт по HTTPS в современном браузере.");return}
@@ -441,7 +444,7 @@ function returnLobby(){
 function handleHostConnection(c){
   if(conn&&conn.open){c.close();return}
   conn=c;
-  c.on("open",()=>{connected=true;connection(true,"Игрок подключён");$("opponentName").textContent="Друг подключён";$("opponentLabel").textContent="Друг";state=newGame();sendState()});
+  c.on("open",()=>{connected=true;connection(true,"Игрок подключён");$("opponentName").textContent="Друг подключён";$("opponentLabel").textContent="Друг";state=newGame();trackAnalyticsEvent("game_started",{room_role:"host"});sendState()});
   c.on("data",msg=>{if(msg?.kind==="MUSIC"){applyMusicMessage(msg,true);return}if(!msg||msg.kind!=="ACTION")return;applyAction(1,msg.action,msg.data||{})});
   c.on("close",()=>{connected=false;connection(false,"Соперник отключился");toast("Соперник отключился. Комната остаётся открытой.")});
   c.on("error",e=>toast("Ошибка соединения: "+e.message));
@@ -488,6 +491,8 @@ function joinRoom(code){
     conn.on("open",()=>{
       clearTimeout(connTimer);settled=true;
       connection(true,"Подключено");
+      trackAnalyticsEvent("join_room",{room_role:"guest"});
+      trackAnalyticsEvent("game_started",{room_role:"guest"});
       $("opponentName").textContent="Хост";$("opponentLabel").textContent="Хост";
       say("Связь установлена. Загружаем игру…");
       joinButton.disabled=false;
@@ -529,8 +534,8 @@ $("copyInvite").addEventListener("click",async()=>{
 $("takeBtn").addEventListener("click",()=>sendAction(state?.phase==="take"?"FINISH_THROW":"TAKE"));
 $("beatBtn").addEventListener("click",()=>sendAction("BEAT"));
 $("leaveGame").addEventListener("click",returnLobby);
-$("rematchBtn").addEventListener("click",()=>sendAction("REMATCH"));
-$("modalRematch").addEventListener("click",()=>sendAction("REMATCH"));
+$("rematchBtn").addEventListener("click",()=>{trackAnalyticsEvent("rematch",{room_role:host?"host":"guest"});sendAction("REMATCH")});
+$("modalRematch").addEventListener("click",()=>{trackAnalyticsEvent("rematch",{room_role:host?"host":"guest"});sendAction("REMATCH")});
 $("modalClose").addEventListener("click",hideResult);
 $("modalLobby").addEventListener("click",returnLobby);
 $("micBtn").addEventListener("click",()=>{
